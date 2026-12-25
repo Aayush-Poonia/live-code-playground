@@ -1,4 +1,4 @@
-import { combineCode, encodeShare, decodeShare, TEMPLATES } from './src/lib.js'
+import { combineCode, countLinesChars, encodeShare, decodeShare, formatCode, previewWidth, TEMPLATES } from './src/lib.js'
 
 let pass = 0, fail = 0
 function check(name, ok) { if (ok) { pass++; console.log('PASS', name) } else { fail++; console.log('FAIL', name) } }
@@ -23,7 +23,27 @@ check('share round-trip js', back && back.js === tricky.js)
 check('decode bad hash returns null', decodeShare('#code=!!!not-base64!!!') === null)
 check('decode empty returns null', decodeShare('') === null)
 
-check('3 templates present', Object.keys(TEMPLATES).length === 3)
+check('combine captures console.warn', doc.includes('playground-warn'))
+check('combine captures console.error', doc.includes('playground-error'))
+
+// New lib helpers
+check('previewWidth desktop is null (full width)', previewWidth('desktop') === null)
+check('previewWidth tablet is 768', previewWidth('tablet') === 768)
+check('previewWidth mobile is 390', previewWidth('mobile') === 390)
+check('previewWidth unknown is null', previewWidth('wide') === null)
+check('countLinesChars counts lines', countLinesChars('a\nb\nc').lines === 3)
+check('countLinesChars counts chars', countLinesChars('a\nb').chars === 3)
+check('countLinesChars empty is 0/0', countLinesChars('').lines === 0 && countLinesChars('').chars === 0)
+check('formatCode indents JS braces', formatCode('js', "if (x) {\nconsole.log(1);\n}").includes('\n  console.log(1);'))
+check('formatCode does not change code text', formatCode('js', "if (x) {\nconsole.log(1);\n}").replace(/\s+/g, ' ').includes('if (x) { console.log(1); }'))
+check('formatCode indents CSS rules', formatCode('css', 'body {\ncolor: red;\n}').includes('\n  color: red;'))
+check('formatCode indents HTML tags', formatCode('html', '<div>\n<p>hi</p>\n</div>').includes('\n  <p>hi</p>'))
+check('formatCode empty stays empty', formatCode('js', '') === '')
+
+check('6 templates present', Object.keys(TEMPLATES).length === 6)
+check('calculator template present', !!TEMPLATES.calculator)
+check('clock template present', !!TEMPLATES.clock)
+check('navbar template present', !!TEMPLATES.navbar)
 for (const [k, t] of Object.entries(TEMPLATES)) {
   check(`template ${k} has html/css/js`, !!(t.html && t.css && t.js))
   check(`template ${k} combines without error`, combineCode(t).includes(t.html.trim().slice(0, 20)))

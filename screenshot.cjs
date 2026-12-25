@@ -77,6 +77,83 @@ const wait = () => new Promise((res, rej) => { const t = Date.now(); const tick 
     await page.waitForTimeout(900);
     console.log('Todo template loads in preview:', (await frame.locator('h1').first().innerText()) === 'Todo');
 
+    // 7. Preview size toggle changes iframe width
+    await page.getByRole('button', { name: 'Mobile', exact: true }).click();
+    await page.waitForTimeout(300);
+    const wrapW = await page.locator('.preview-wrap').evaluate((el) => el.getBoundingClientRect().width);
+    console.log('Preview Mobile width is 390:', Math.round(wrapW) === 390, 'got', Math.round(wrapW));
+    await page.getByRole('button', { name: 'Desktop', exact: true }).click();
+    await page.waitForTimeout(300);
+
+    // 8. Auto-run off + Ctrl+Enter runs
+    await page.getByLabel('Auto-run').uncheck();
+    await page.getByRole('tab', { name: 'HTML', exact: true }).click();
+    await page.getByLabel('HTML editor').fill('<h1 id="t">CtrlEnter Test</h1>');
+    await page.waitForTimeout(800);
+    console.log('Auto-run off holds preview:', (await frame.locator('#t').count()) === 0);
+    await page.getByLabel('HTML editor').press('Control+Enter');
+    await page.waitForTimeout(600);
+    console.log('Ctrl+Enter runs preview:', (await frame.locator('#t').innerText()) === 'CtrlEnter Test');
+    await page.getByLabel('Auto-run').check();
+
+    // 9. Calculator template computes
+    await page.getByText('Calculator').click();
+    await page.waitForTimeout(900);
+    await frame.locator('button[data-k="7"]').click();
+    await frame.locator('button[data-k="+"]').click();
+    await frame.locator('button[data-k="8"]').click();
+    await frame.locator('button[data-k="="]').click();
+    console.log('Calculator 7+8=15:', (await frame.locator('#display').innerText()) === '15');
+
+    // 10. Digital clock ticks
+    await page.getByText('Digital clock').click();
+    await page.waitForTimeout(600);
+    const t1 = await frame.locator('#time').innerText();
+    await page.waitForTimeout(2200);
+    const t2 = await frame.locator('#time').innerText();
+    console.log('Clock ticks (time changes):', t1 !== t2, t1, '->', t2);
+
+    // 11. Console warn/error capture + filter
+    await page.getByRole('tab', { name: 'JS', exact: true }).click();
+    await page.getByLabel('JS editor').fill("console.log('log test'); console.warn('warn test'); console.error('err test');");
+    await page.waitForTimeout(900);
+    const consoleText = await page.locator('.console-body').innerText();
+    console.log('Console captures warn:', consoleText.includes('warn test'));
+    console.log('Console captures error:', consoleText.includes('err test'));
+    await page.getByRole('button', { name: /^Errors/ }).click();
+    await page.waitForTimeout(300);
+    const filtered = await page.locator('.console-body').innerText();
+    console.log('Console Errors filter shows only errors:', filtered.includes('err test') && !filtered.includes('log test') && !filtered.includes('warn test'));
+    await page.getByRole('button', { name: /^All/ }).click();
+
+    // 12. Format button indents code
+    await page.getByLabel('JS editor').fill("if (x) {\nconsole.log(1);\n}");
+    await page.getByText('Format', { exact: true }).click();
+    console.log('Format indents JS:', (await page.getByLabel('JS editor').inputValue()).includes('\n  console.log(1);'));
+
+    // 13. Clear resets to blank
+    await page.locator('header .actions button', { hasText: 'Clear' }).click();
+    await page.waitForTimeout(300);
+    console.log('Clear empties HTML editor:', (await page.getByLabel('HTML editor').inputValue()) === '');
+
+    // 14. Duplicate snippet works
+    await page.getByRole('tab', { name: 'HTML', exact: true }).click();
+    await page.getByLabel('HTML editor').fill('<h1 id="t">Dup Test</h1>');
+    await page.waitForTimeout(900);
+    await page.getByLabel('Snippet name').fill('Dup source');
+    await page.getByText('Save snippet', { exact: true }).click();
+    await page.waitForSelector('text=Dup source');
+    await page.getByText('Duplicate', { exact: true }).first().click();
+    await page.waitForSelector('text=Dup source (copy)');
+    console.log('Duplicate snippet creates copy:', true);
+
+    // 15. Navbar template loads and validates
+    await page.getByText('Navbar + form validation').click();
+    await page.waitForTimeout(900);
+    await frame.locator('button[type="submit"]').click();
+    await page.waitForTimeout(300);
+    console.log('Navbar form shows validation errors:', (await frame.locator('#emailErr').innerText()).includes('valid email'));
+
     console.log('No external network requests:', external.length === 0, external);
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(__dirname, 'screenshot-desktop.png') });
